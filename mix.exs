@@ -113,14 +113,14 @@ defmodule IgniterJs.MixProject do
     [
       {:rustler, "~> 0.38.0", optional: true},
       {:jason, "~> 1.4"},
-      {:rustler_precompiled, "~> 0.10 and >= 0.10.1"},
+      {:rustler_precompiled, "~> 0.10"},
       {:ex_doc, "~> 0.40", only: [:dev, :test], runtime: false},
-      {:ex_check, "~> 0.16", only: [:dev, :test]},
-      {:credo, ">= 0.0.0", only: [:dev, :test], runtime: false},
-      {:dialyxir, ">= 0.0.0", only: [:dev, :test], runtime: false},
-      {:sobelow, ">= 0.0.0", only: [:dev, :test], runtime: false},
-      {:git_ops, "~> 2.10", only: [:dev, :test]},
-      {:mix_audit, ">= 0.0.0", only: [:dev, :test], runtime: false}
+      {:ex_check, "~> 0.17", only: [:dev, :test]},
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
+      {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
+      {:sobelow, "~> 0.20", only: [:dev, :test], runtime: false},
+      {:git_ops, "~> 2.13", only: [:dev, :test]},
+      {:mix_audit, "~> 2.1", only: [:dev, :test], runtime: false}
     ]
   end
 
