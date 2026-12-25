@@ -12,6 +12,15 @@ See [Conventional Commits](Https://conventionalcommits.org) for commit guideline
 
 <!-- changelog -->
 
+## [v0.5.4](https://github.com/ash-project/igniter_js/compare/v0.5.3...v0.5.4) (2026-12-25)
+
+
+
+
+### Bug Fixes:
+
+* a deeply nested source is parsed or refused with an error (#78) by Shahryar Tavakkoli
+
 ## [v0.5.3](https://github.com/ash-project/igniter_js/compare/v0.5.2...v0.5.3) (2026-12-19)
 
 
