@@ -43,11 +43,12 @@ use biome_js_parser::{parse, JsParserOptions};
 use biome_js_syntax::{
     AnyJsArrayElement, AnyJsBinding, AnyJsBindingPattern, AnyJsCombinedSpecifier,
     AnyJsDeclarationClause, AnyJsExportClause, AnyJsExportNamedSpecifier, AnyJsExpression,
-    AnyJsFunctionBody, AnyJsImportClause, AnyJsNamedImportSpecifier, AnyJsObjectMember,
-    AnyJsObjectMemberName, AnyJsStatement, AnyJsxAttribute, AnyJsxAttributeValue, AnyJsxChild,
-    JsArrayExpression, JsCallExpression, JsExportDefaultExpressionClause, JsFunctionBody, JsImport,
-    JsModule, JsNamedImportSpecifiers, JsObjectExpression, JsSyntaxKind, JsSyntaxNode,
-    JsVariableDeclarator, JsxElement, JsxSelfClosingElement,
+    AnyJsFunctionBody, AnyJsImportClause, AnyJsModuleSource, AnyJsNamedImportSpecifier,
+    AnyJsObjectMember, AnyJsObjectMemberName, AnyJsStatement, AnyJsxAttribute,
+    AnyJsxAttributeValue, AnyJsxChild, JsArrayExpression, JsCallExpression,
+    JsExportDefaultExpressionClause, JsFunctionBody, JsImport, JsModule, JsNamedImportSpecifiers,
+    JsObjectExpression, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsVariableDeclarator,
+    JsxElement, JsxSelfClosingElement,
 };
 use biome_json_parser::{parse_json, JsonParserOptions};
 use biome_json_syntax::{AnyJsonValue, JsonArrayValue, JsonObjectValue};
@@ -382,7 +383,8 @@ fn cont_of_object(object: &JsObjectExpression) -> Option<Cont> {
                     AnyJsObjectMemberName::JsLiteralMemberName(n) => {
                         Some(unquote(n.value().ok()?.text_trimmed()))
                     }
-                    AnyJsObjectMemberName::JsComputedMemberName(_) => None,
+                    AnyJsObjectMemberName::JsComputedMemberName(_)
+                    | AnyJsObjectMemberName::JsMetavariable(_) => None,
                 };
                 let value = p
                     .value()
@@ -487,7 +489,7 @@ fn cont_of_json_object(object: &JsonObjectValue) -> Option<Cont> {
     for member in object.json_member_list().iter() {
         let member = member.ok()?;
         let range = bytes(member.syntax().text_trimmed_range());
-        let name = unquote(member.name().ok()?.value_token().ok()?.text_trimmed());
+        let name = unquote(member.name().ok()?.value_token()?.text_trimmed());
         let value = member
             .value()
             .ok()
@@ -1231,7 +1233,7 @@ fn jsx_elements(doc: &Doc) -> Result<Vec<El>, String> {
             }
 
             let mut children = Vec::new();
-            for child in el.children().iter() {
+            for child in el.elements().iter() {
                 let range = bytes(child.syntax().text_trimmed_range());
                 let blank = matches!(&child, AnyJsxChild::JsxText(t)
                     if t.value_token().map(|v| v.text().trim().is_empty()).unwrap_or(true));
@@ -1296,7 +1298,10 @@ fn attributes_of(attributes: impl Iterator<Item = AnyJsxAttribute>) -> Vec<(Stri
                 let (s, e) = trimmed(attr.syntax());
                 Some((attr.name().ok()?.syntax().text_trimmed().to_string(), s, e))
             }
-            AnyJsxAttribute::JsxSpreadAttribute(_) => None,
+            // A shorthand `{name}` is read in Astro templates only, a metavariable in Grit only.
+            AnyJsxAttribute::JsxSpreadAttribute(_)
+            | AnyJsxAttribute::JsxShorthandAttribute(_)
+            | AnyJsxAttribute::JsMetavariable(_) => None,
         })
         .collect()
 }
@@ -1313,7 +1318,10 @@ fn attribute_values(
                 let text = value.map(|v| v.syntax().text_trimmed().to_string());
                 Some((name, text, literal))
             }
-            AnyJsxAttribute::JsxSpreadAttribute(_) => None,
+            // A shorthand `{name}` is read in Astro templates only, a metavariable in Grit only.
+            AnyJsxAttribute::JsxSpreadAttribute(_)
+            | AnyJsxAttribute::JsxShorthandAttribute(_)
+            | AnyJsxAttribute::JsMetavariable(_) => None,
         })
         .collect()
 }
@@ -1717,7 +1725,7 @@ fn exports(doc: &Doc) -> Result<(Vec<String>, Vec<String>), String> {
                     }
                 }
                 None => {
-                    if let Some(source) = c.source().ok().and_then(|s| s.value_token().ok()) {
+                    if let Some(source) = c.source().ok().and_then(|s| source_token(&s)) {
                         stars.push(unquote(source.text_trimmed()));
                     }
                 }
@@ -1728,6 +1736,11 @@ fn exports(doc: &Doc) -> Result<(Vec<String>, Vec<String>), String> {
     }
 
     Ok((names, stars))
+}
+
+/// The string naming the module an import or an export reads from.
+fn source_token(source: &AnyJsModuleSource) -> Option<JsSyntaxToken> {
+    source.as_js_module_source()?.value_token().ok()
 }
 
 fn declared_names(clause: &AnyJsDeclarationClause, names: &mut Vec<String>) {
@@ -2008,7 +2021,7 @@ fn imports(doc: &Doc) -> Result<Vec<ImportInfo>, String> {
         };
 
         if let Some(source) = source {
-            if let Ok(token) = source.value_token() {
+            if let Some(token) = source_token(&source) {
                 info.source_range = bytes(token.text_trimmed_range());
                 let text = token.text_trimmed();
                 info.quote = text.chars().next().filter(|c| *c == '\'').unwrap_or('"');

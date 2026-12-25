@@ -15,12 +15,12 @@
 /// Room for the call itself, whatever the source.
 const BASE: usize = 2 * 1024 * 1024;
 
-/// Room for one open bracket. The costliest one measured, a nested object, takes about 3.7 KiB in a
-/// release build.
+/// Room for one open bracket. The costliest one measured, a nested object, takes about 3.8 KiB in a
+/// release build of Biome 0.7.3.
 const PER_BRACKET: usize = 8 * 1024;
 
-/// Room for one link of a chain (`a + b`, `a.b`, `a ? b : c`). The costliest one measured, an arrow
-/// function in another, takes about 1.3 KiB.
+/// Room for one link of a chain (`a + b`, `a.b`, `a ? b : c`). The costliest one measured, a label
+/// before another (`a: b: c`), takes about 1.5 KiB.
 const PER_LINK: usize = 2 * 1024;
 
 /// A debug build's frames are several times as large.

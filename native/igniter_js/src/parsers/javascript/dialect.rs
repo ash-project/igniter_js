@@ -23,7 +23,7 @@
 //! way now. TypeScript is opt-in, either by naming the dialect or by passing a path whose
 //! extension implies it.
 
-use biome_js_syntax::{JsFileSource, ModuleKind};
+use biome_languages::{javascript::ModuleKind, JsFileSource};
 use oxc_span::SourceType;
 use swc_ecma_parser::{EsSyntax, Syntax, TsSyntax};
 

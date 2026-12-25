@@ -5,17 +5,25 @@
 
 use biome_css_formatter::{context::CssFormatOptions, format_node};
 use biome_css_parser::{parse_css, CssParserOptions};
-use biome_css_syntax::CssFileSource;
 use biome_formatter::{IndentStyle, IndentWidth};
+use biome_languages::CssFileSource;
 
 pub fn format(source_code: &str) -> Result<String, String> {
-    let parsed = parse_css(source_code, CssParserOptions::default());
+    let parsed = parse_css(
+        source_code,
+        CssFileSource::tailwind_css(),
+        // Without these, Biome refuses `@theme`, `@apply` and the other Tailwind at-rules, and
+        // the `composes` and `:global()` of CSS Modules.
+        CssParserOptions::default()
+            .allow_tailwind_directives()
+            .allow_css_modules(),
+    );
 
     if parsed.has_errors() {
         return Err("Parsing failed due to syntax errors.".into());
     }
 
-    let options = CssFormatOptions::new(CssFileSource::default())
+    let options = CssFormatOptions::new(CssFileSource::tailwind_css())
         .with_indent_style(IndentStyle::Space)
         .with_indent_width(IndentWidth::default());
 
@@ -119,5 +127,34 @@ h1 {
     #[test]
     fn test_format_empty_input() {
         assert_eq!(format("").unwrap(), "");
+    }
+
+    #[test]
+    fn tailwind_and_css_modules_are_formatted() {
+        for (source, formatted) in [
+            (
+                "@import \"tailwindcss\" source(none);",
+                "@import \"tailwindcss\" source(none);\n",
+            ),
+            ("@theme{--color-x:red}", "@theme {\n  --color-x: red;\n}\n"),
+            (".a{@apply hover:p-4;}", ".a {\n  @apply hover:p-4;\n}\n"),
+            (
+                "@custom-variant dark (&:where(.dark, .dark *));",
+                "@custom-variant dark (&:where(.dark, .dark *));\n",
+            ),
+            (
+                ":global(.a){composes:b}",
+                ":global(.a) {\n  composes: b;\n}\n",
+            ),
+        ] {
+            assert_eq!(format(source).as_deref(), Ok(formatted));
+        }
+    }
+
+    // CSS tells `--mainDark` from `--maindark`.
+    #[test]
+    fn a_custom_property_keeps_its_case() {
+        let source = ".a {\n  --mainDark: Red;\n  color: var(--mainDark);\n}\n";
+        assert_eq!(format(source).as_deref(), Ok(source));
     }
 }
