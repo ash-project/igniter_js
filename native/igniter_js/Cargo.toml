@@ -14,11 +14,11 @@ path = "src/lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]
-swc_common = { version = "27.0.0", features = ["tty-emitter"] }
-swc_ecma_parser = { version = "47.0.0" }
-swc_ecma_visit = "30.0.0"
-swc_ecma_ast = "30.0.0"
-swc_ecma_codegen = "33.0.0"
+swc_common = { version = "28.0.0", features = ["tty-emitter"] }
+swc_ecma_parser = { version = "48.1.1" }
+swc_ecma_visit = "31.0.0"
+swc_ecma_ast = "31.0.1"
+swc_ecma_codegen = "34.0.2"
 rustler = "=0.38.0"
 
 biome_console = "=0.5.8"
@@ -45,11 +45,11 @@ biome_css_formatter = "=0.5.7"
 biome_css_parser = "=0.5.7"
 biome_css_syntax = "=0.5.7"
 biome_css_factory = "=0.5.7"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
-oxc_allocator = "0.156.0"
-oxc_ast = "0.156.0"
-oxc_parser = "0.156.0"
-oxc_span = "0.156.0"
-oxc_ast_visit = { version = "0.156.0", features = ["serialize"] }
-oxc_diagnostics = "0.156.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+oxc_allocator = "0.164.0"
+oxc_ast = "0.164.0"
+oxc_parser = "0.164.0"
+oxc_span = "0.164.0"
+oxc_ast_visit = { version = "0.164.0", features = ["serialize"] }
+oxc_diagnostics = "0.164.0"
