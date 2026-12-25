@@ -5,6 +5,7 @@
 
 pub mod atoms;
 pub mod helpers;
+pub mod stack;
 pub mod parsers {
     pub mod css;
     pub mod javascript;

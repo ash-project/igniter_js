@@ -12,6 +12,7 @@
 use crate::atoms;
 use crate::helpers::encode_response;
 use crate::parsers::javascript::edit::{edit, query, Query, Request};
+use crate::stack::with_stack;
 use rustler::{Env, NifResult, Term};
 
 #[rustler::nif]
@@ -23,8 +24,11 @@ pub fn edit_source_nif(
 ) -> NifResult<Term> {
     let (status, result) = match serde_json::from_str::<Request>(&request)
         .map_err(|e| format!("invalid edit request: {e}"))
-        .and_then(|request| edit(&file_content, &dialect, &request))
-    {
+        .and_then(|edits| {
+            with_stack(&[&file_content, &request], || {
+                edit(&file_content, &dialect, &edits)
+            })
+        }) {
         Ok(updated_code) => (atoms::ok(), updated_code),
         Err(error_msg) => (atoms::error(), error_msg),
     };
@@ -41,8 +45,11 @@ pub fn query_source_nif(
 ) -> NifResult<Term> {
     let (status, result) = match serde_json::from_str::<Query>(&request)
         .map_err(|e| format!("invalid query: {e}"))
-        .and_then(|request| query(&file_content, &dialect, &request))
-    {
+        .and_then(|asked| {
+            with_stack(&[&file_content, &request], || {
+                query(&file_content, &dialect, &asked)
+            })
+        }) {
         Ok(answer) => (atoms::ok(), answer),
         Err(error_msg) => (atoms::error(), error_msg),
     };
