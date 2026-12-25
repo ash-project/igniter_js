@@ -11,6 +11,7 @@ use crate::parsers::javascript::ast::*;
 use crate::parsers::javascript::ast_json::convert_ast_to_estree_as;
 use crate::parsers::javascript::dialect::Dialect;
 use crate::parsers::javascript::phoenix::*;
+use crate::stack::with_stack;
 use rustler::{Env, NifResult, NifStruct, NifTaggedEnum, Term};
 
 /// Resolve a dialect name coming from Elixir.
@@ -34,7 +35,9 @@ pub fn is_module_imported_from_ast_nif(
 
     let (status, result) = match dialect_or_error(&dialect) {
         Err(_) => (atoms::error(), false),
-        Ok(dialect) => match is_module_imported_from_ast(&file_content, &module_name, dialect) {
+        Ok(dialect) => match with_stack(&[&file_content], || {
+            is_module_imported_from_ast(&file_content, &module_name, dialect)
+        }) {
             Ok(true) => (atoms::ok(), true),
             _ => (atoms::error(), false),
         },
@@ -50,9 +53,11 @@ pub fn insert_import_to_ast_nif(
     import_lines: String,
     dialect: String,
 ) -> NifResult<Term> {
-    let (status, result) = match dialect_or_error(&dialect)
-        .and_then(|dialect| insert_import_to_ast(&file_content, &import_lines, dialect))
-    {
+    let (status, result) = match dialect_or_error(&dialect).and_then(|dialect| {
+        with_stack(&[&file_content, &import_lines], || {
+            insert_import_to_ast(&file_content, &import_lines, dialect)
+        })
+    }) {
         Ok(updated_code) => (atoms::ok(), updated_code),
         Err(error_msg) => (atoms::error(), error_msg),
     };
@@ -67,9 +72,11 @@ fn remove_import_from_ast_nif(
     modules: String,
     dialect: String,
 ) -> NifResult<Term> {
-    let (status, result) = match dialect_or_error(&dialect)
-        .and_then(|dialect| remove_import_from_ast(&file_content, &modules, dialect))
-    {
+    let (status, result) = match dialect_or_error(&dialect).and_then(|dialect| {
+        with_stack(&[&file_content, &modules], || {
+            remove_import_from_ast(&file_content, &modules, dialect)
+        })
+    }) {
         Ok(updated_code) => (atoms::ok(), updated_code),
         Err(error_msg) => (atoms::error(), error_msg),
     };
@@ -81,7 +88,9 @@ fn remove_import_from_ast_nif(
 pub fn find_live_socket_node_from_ast_nif(env: Env, file_content: String) -> NifResult<Term> {
     let fn_atom = atoms::find_live_socket_node_from_ast();
 
-    let (status, result) = match find_live_socket_node_from_ast(&file_content) {
+    let (status, result) = match with_stack(&[&file_content], || {
+        find_live_socket_node_from_ast(&file_content)
+    }) {
         Ok(true) => (atoms::ok(), true),
         _ => (atoms::error(), false),
     };
@@ -100,7 +109,9 @@ pub fn contains_variable_from_ast_nif(
 
     let (status, result) = match dialect_or_error(&dialect) {
         Err(_) => (atoms::error(), false),
-        Ok(dialect) => match contains_variable_from_ast(&file_content, &variable_name, dialect) {
+        Ok(dialect) => match with_stack(&[&file_content], || {
+            contains_variable_from_ast(&file_content, &variable_name, dialect)
+        }) {
             Ok(true) => (atoms::ok(), true),
             _ => (atoms::error(), false),
         },
@@ -118,7 +129,9 @@ pub fn extend_hook_object_to_ast_nif(
     let unique_names: HashSet<String> = names.into_iter().collect();
     let mut vec_of_strs: Vec<&str> = unique_names.iter().map(|s| s.as_str()).collect();
     vec_of_strs.sort();
-    let (status, result) = match extend_hook_object_to_ast(&file_content, vec_of_strs) {
+    let (status, result) = match with_stack(&[&file_content, &vec_of_strs.concat()], || {
+        extend_hook_object_to_ast(&file_content, vec_of_strs)
+    }) {
         Ok(updated_code) => (atoms::ok(), updated_code),
         Err(error_msg) => (atoms::error(), error_msg),
     };
@@ -134,7 +147,9 @@ fn remove_objects_of_hooks_from_ast_nif(
 ) -> NifResult<Term> {
     let fn_atom = atoms::remove_objects_of_hooks_from_ast_nif();
     let vec_of_strs: Vec<&str> = object_names.iter().map(|s| s.as_str()).collect();
-    let (status, result) = match remove_objects_of_hooks_from_ast(&file_content, vec_of_strs) {
+    let (status, result) = match with_stack(&[&file_content], || {
+        remove_objects_of_hooks_from_ast(&file_content, vec_of_strs)
+    }) {
         Ok(updated_code) => (atoms::ok(), updated_code),
         Err(error_msg) => (atoms::error(), error_msg),
     };
@@ -163,9 +178,11 @@ pub enum ASTStatisticsResultType {
 fn statistics_from_ast_nif(env: Env, file_content: String, dialect: String) -> NifResult<Term> {
     let fn_atom = atoms::statistics_from_ast_nif();
 
-    let (status, result) = match dialect_or_error(&dialect)
-        .and_then(|dialect| statistics_from_ast(&file_content, dialect))
-    {
+    let (status, result) = match dialect_or_error(&dialect).and_then(|dialect| {
+        with_stack(&[&file_content], || {
+            statistics_from_ast(&file_content, dialect)
+        })
+    }) {
         Ok(updated_code) => (
             atoms::ok(),
             ASTStatisticsResultType::Statistics(ASTStatisticsResult {
@@ -196,7 +213,14 @@ pub fn extend_var_object_property_by_names_to_ast_nif(
     vec_of_strs.sort();
 
     let (status, result) = match dialect_or_error(&dialect).and_then(|dialect| {
-        extend_var_object_property_by_names_to_ast(&file_content, &var_name, vec_of_strs, dialect)
+        with_stack(&[&file_content, &vec_of_strs.concat()], || {
+            extend_var_object_property_by_names_to_ast(
+                &file_content,
+                &var_name,
+                vec_of_strs,
+                dialect,
+            )
+        })
     }) {
         Ok(updated_code) => (atoms::ok(), updated_code),
         Err(error_msg) => (atoms::error(), error_msg),
@@ -216,9 +240,11 @@ pub fn convert_ast_to_estree_nif(
     file_content: String,
     dialect: String,
 ) -> NifResult<Term> {
-    let (status, result) = match dialect_or_error(&dialect)
-        .and_then(|dialect| convert_ast_to_estree_as(&file_content, dialect))
-    {
+    let (status, result) = match dialect_or_error(&dialect).and_then(|dialect| {
+        with_stack(&[&file_content], || {
+            convert_ast_to_estree_as(&file_content, dialect)
+        })
+    }) {
         Ok(updated_code) => (atoms::ok(), updated_code),
         Err(error_msg) => (atoms::error(), error_msg),
     };
@@ -234,9 +260,11 @@ pub fn insert_ast_at_index_nif(
     index: usize,
     dialect: String,
 ) -> NifResult<Term> {
-    let (status, result) = match dialect_or_error(&dialect)
-        .and_then(|dialect| insert_ast_at_index(&file_content, &insert_code, index, dialect))
-    {
+    let (status, result) = match dialect_or_error(&dialect).and_then(|dialect| {
+        with_stack(&[&file_content, &insert_code], || {
+            insert_ast_at_index(&file_content, &insert_code, index, dialect)
+        })
+    }) {
         Ok(updated_code) => (atoms::ok(), updated_code),
         Err(error_msg) => (atoms::error(), error_msg),
     };
@@ -252,9 +280,11 @@ pub fn replace_ast_at_index_nif(
     index: usize,
     dialect: String,
 ) -> NifResult<Term> {
-    let (status, result) = match dialect_or_error(&dialect)
-        .and_then(|dialect| replace_ast_at_index(&file_content, &replace_code, index, dialect))
-    {
+    let (status, result) = match dialect_or_error(&dialect).and_then(|dialect| {
+        with_stack(&[&file_content, &replace_code], || {
+            replace_ast_at_index(&file_content, &replace_code, index, dialect)
+        })
+    }) {
         Ok(updated_code) => (atoms::ok(), updated_code),
         Err(error_msg) => (atoms::error(), error_msg),
     };

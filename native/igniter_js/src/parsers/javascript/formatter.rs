@@ -56,7 +56,7 @@ pub fn format_as(source_code: &str, dialect: Dialect) -> Result<String, String> 
         .with_indent_style(IndentStyle::Space)
         .with_indent_width(IndentWidth::default());
 
-    let result = format_node(options, &parsed.syntax())
+    let result = format_node(options, &parsed.syntax(), Vec::new())
         .map_err(|err| format!("Formatting failed: {}", err))?;
 
     let formatted = result.print().map_err(|err| err.to_string())?;
